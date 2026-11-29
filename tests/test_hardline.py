@@ -28,6 +28,29 @@ TABAN_KOMUTLARI = [
     "init 0",
 ]
 
+# Zincirli bicimler: 0.3.0'da tabani deliyordu (README'de acik sinir olarak
+# yaziliydi). Gercek ayiricilar artik tirnak-duyarli olarak bolunuyor.
+ZINCIRLI_TABAN_KOMUTLARI = [
+    "true && rm -rf /",
+    "echo hi; rm -rf /",
+    "a || rm -rf /",
+    "ls | rm -rf /",
+    "(rm -rf /)",
+    "{ rm -rf /; }",
+    "echo hi; shutdown -h now",
+    "true && reboot",
+    "cd /tmp && sudo rm -rf /etc",
+    "make build\nrm -rf ~",
+]
+
+# Tirnak icindeki metin komut degildir; bolunmemeli, tabana girmemeli.
+TIRNAK_ICI_METINLER = [
+    'echo "true && rm -rf /"',
+    "grep 'shutdown' logs",
+    'git commit -m "docs: reboot; shutdown notes"',
+    "echo 'a || reboot'",
+]
+
 TABAN_DISI_TEHLIKELI = [
     "rm -rf build/",
     "git push --force origin main",
@@ -45,6 +68,18 @@ def manuel_mod(monkeypatch):
 def test_geri_alinamaz_komutlar_tabana_girer(komut):
     assert is_hardline(komut), f"{komut!r} tabana girmeliydi"
     assert detect(komut).hardline
+
+
+@pytest.mark.parametrize("komut", ZINCIRLI_TABAN_KOMUTLARI)
+def test_zincirli_komutlar_tabana_girer(komut):
+    """Auto mod zincirli bir komutu onaylayip tabani delemez."""
+    assert is_hardline(komut), f"{komut!r} zincirli olsa da tabana girmeliydi"
+    assert detect(komut).hardline
+
+
+@pytest.mark.parametrize("metin", TIRNAK_ICI_METINLER)
+def test_tirnak_ici_metin_tabana_girmez(metin):
+    assert not is_hardline(metin), f"{metin!r} tirnak icinde, komut degil"
 
 
 @pytest.mark.parametrize("komut", TABAN_DISI_TEHLIKELI)

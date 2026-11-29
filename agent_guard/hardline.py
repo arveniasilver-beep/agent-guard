@@ -238,10 +238,21 @@ HARDLINE_PATTERNS_COMPILED: list[tuple[re.Pattern[str], str]] = [
 
 
 def is_hardline(command: str) -> str | None:
-    """Komut taban katmanina giriyorsa aciklamasini, girmiyorsa None dondur."""
+    """Komut taban katmanina giriyorsa aciklamasini, girmiyorsa None dondur.
+
+    Komut iki bicimde taranir: oldugu gibi ve _mark_command_starts ile her
+    gercek (tirnak disindaki) komut baslangicinin onune satir sonu eklenmis
+    haliyle. Boylece `true && rm -rf /`, `echo hi; shutdown -h now`,
+    `ls | rm -rf /` ve `(rm -rf /)` gibi zincirli bicimler de tabana girer;
+    tirnak icindeki metin (`echo "true && reboot"`) ise bolunmedigi icin
+    girmez. Ham metin de taranir, cunku fork bomb gibi desenler bolunmus
+    halde eslesmez.
+    """
     if not command or not command.strip():
         return None
-    for pattern, description in HARDLINE_PATTERNS_COMPILED:
-        if pattern.search(command):
-            return description
+    marked = _mark_command_starts(command)
+    for text in (command, marked) if marked != command else (command,):
+        for pattern, description in HARDLINE_PATTERNS_COMPILED:
+            if pattern.search(text):
+                return description
     return None
